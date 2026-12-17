@@ -1,88 +1,113 @@
 from django.contrib.auth import get_user_model
 from django.db import models
 
+from core.constants import FIELDS_MAX_LENGTH, STR_LENGTH
+from core.models import PublishedAndCreatedAt
+
 User = get_user_model()
 
 
-class PublishedModel(models.Model):
-    is_published = models.BooleanField(
-        default=True,
-        verbose_name='Опубликовано',
-        help_text='Снимите галочку, чтобы скрыть публикацию.'
-    )
-    created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name='Добавлено'
-    )
-
-    class Meta:
-        abstract = True
-
-
-class Category(PublishedModel):
-    title = models.CharField(max_length=256, verbose_name='Заголовок')
-    description = models.TextField(verbose_name='Описание')
+class Category(PublishedAndCreatedAt):
+    title = models.CharField('Заголовок', max_length=FIELDS_MAX_LENGTH)
+    description = models.TextField('Описание')
     slug = models.SlugField(
-        unique=True,
-        verbose_name='Идентификатор',
+        'Идентификатор',
         help_text=(
-            'Идентификатор страницы для URL; '
-            'разрешены символы латиницы, цифры, дефис и подчёркивание.'
-        )
+            'Идентификатор страницы для URL; разрешены символы '
+            'латиницы, цифры, дефис и подчёркивание.'
+        ),
+        unique=True,
     )
 
-    class Meta:
+    class Meta(PublishedAndCreatedAt.Meta):
         verbose_name = 'категория'
         verbose_name_plural = 'Категории'
 
-    def __str__(self):
-        return self.title
+    def __str__(self) -> str:
+        return self.title[:STR_LENGTH]
 
 
-class Location(PublishedModel):
-    name = models.CharField(max_length=256, verbose_name='Название места')
+class Location(PublishedAndCreatedAt):
+    name = models.CharField('Название места', max_length=FIELDS_MAX_LENGTH)
 
-    class Meta:
+    class Meta(PublishedAndCreatedAt.Meta):
         verbose_name = 'местоположение'
         verbose_name_plural = 'Местоположения'
 
-    def __str__(self):
-        return self.name
+    def __str__(self) -> str:
+        return self.name[:STR_LENGTH]
 
 
-class Post(PublishedModel):
-    title = models.CharField(max_length=256, verbose_name='Заголовок')
-    text = models.TextField(verbose_name='Текст')
+class Post(PublishedAndCreatedAt):
+    title = models.CharField('Заголовок', max_length=FIELDS_MAX_LENGTH)
+    text = models.TextField('Текст')
     pub_date = models.DateTimeField(
-        verbose_name='Дата и время публикации',
+        'Дата и время публикации',
         help_text=(
             'Если установить дату и время в будущем — '
             'можно делать отложенные публикации.'
-        )
+        ),
     )
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        verbose_name='Автор публикации'
+        verbose_name='Автор публикации',
     )
     location = models.ForeignKey(
         Location,
         blank=True,
         null=True,
         on_delete=models.SET_NULL,
-        verbose_name='Местоположение'
+        verbose_name='Местоположение',
     )
     category = models.ForeignKey(
         Category,
         null=True,
         on_delete=models.SET_NULL,
-        verbose_name='Категория'
+        verbose_name='Категория',
+    )
+    image = models.ImageField(
+        'Фото',
+        upload_to='posts_images',
+        blank=True,
     )
 
+    @property
+    def comment_count(self):
+        return self.comments.count()
+
     class Meta:
+        default_related_name = 'posts'
         verbose_name = 'публикация'
         verbose_name_plural = 'Публикации'
         ordering = ('-pub_date',)
 
-    def __str__(self):
-        return self.title
+    def __str__(self) -> str:
+        return self.title[:STR_LENGTH]
+
+
+class Comment(models.Model):
+    text = models.TextField('Текст комментария')
+    post = models.ForeignKey(
+        Post,
+        on_delete=models.CASCADE,
+        related_name='comments',
+        verbose_name='Публикация',
+    )
+    created_at = models.DateTimeField(
+        'Добавлено',
+        auto_now_add=True,
+    )
+    author = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        verbose_name='Автор комментария',
+    )
+
+    class Meta:
+        verbose_name = 'комментарий'
+        verbose_name_plural = 'Комментарии'
+        ordering = ('created_at',)
+
+    def __str__(self) -> str:
+        return self.text[:STR_LENGTH]
